@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Bot + GitHub Actions Panel</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-border: #233046;
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --accent: #25d366;
+      --accent-dark: #1da851;
+      --blue: #3b82f6;
+      --warn: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: rgba(37, 211, 102, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(37, 211, 102, 0.35);
+    }
+    .badge.preview {
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--warn);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--card-border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .tab.active {
+      background: #1c2738;
+      color: var(--text);
+      border-color: var(--accent);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .hidden { display: none; }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+    select, input[type="text"], textarea {
+      width: 100%;
+      background: #0d131d;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    textarea {
+      font-family: var(--mono);
+      min-height: 125px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .btn {
+      background: var(--accent);
+      color: #06210f;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .btn:hover { background: var(--accent-dark); }
+    .btn.secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+    }
+    .btn.secondary:hover { background: #293548; }
+    .presets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .preset {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: #182232;
+      color: #cbd5e1;
+      border: 1px solid var(--card-border);
+      cursor: pointer;
+    }
+    pre {
+      background: #090d14;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      color: #d1fae5;
+      margin: 8px 0 0;
+      white-space: pre-wrap;
+    }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .qr-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 18px;
+      background: #0d131d;
+      border-radius: 12px;
+      border: 1px dashed var(--card-border);
+      margin-top: 12px;
+    }
+    .qr-wrap img {
+      max-width: 240px;
+      border-radius: 10px;
+      background: #fff;
+      padding: 8px;
+    }
+    code {
+      font-family: var(--mono);
+      background: #0d131d;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.85em;
+    }
+    ul.files {
+      padding-left: 18px;
+      margin: 8px 0;
+      color: #cbd5e1;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>WhatsApp Bot Panel</h1>
+      <span id="modeBadge" class="badge preview">Local Preview Mode</span>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="runner">Command Runner</button>
+      <button class="tab" data-tab="whatsapp">WhatsApp QR Link</button>
+      <button class="tab" data-tab="setup">GitHub &amp; Netlify Setup</button>
+    </div>
+
+    <!-- Tab 1: Command Runner -->
+    <section id="tab-runner" class="card">
+      <div class="presets">
+        <button class="preset" onclick="loadPreset('ping')">/ping</button>
+        <button class="preset" onclick="loadPreset('py')">/run python</button>
+        <button class="preset" onclick="loadPreset('js')">/run js</button>
+      </div>
+
+      <div class="row">
+        <div style="flex: 0 0 160px;">
+          <label for="lang">Language / Mode</label>
+          <select id="lang">
+            <option value="python">python</option>
+            <option value="js">js (Node.js)</option>
+            <option value="ts">ts (TypeScript)</option>
+            <option value="bash">bash / shell</option>
+            <option value="php">php</option>
+            <option value="ruby">ruby</option>
+            <option value="go">go</option>
+            <option value="c">c</option>
+            <option value="cpp">cpp (C++)</option>
+            <option value="java">java (class Main)</option>
+            <option value="rust">rust</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 200px;">
+          <label>WhatsApp Command Format</label>
+          <input type="text" id="waPreview" readonly value="/run python" />
+        </div>
+      </div>
+
+      <label for="code">Command / Code</label>
+      <textarea id="code">print("Hello from GitHub Actions!")
+print("2 + 2 =", 2 + 2)</textarea>
+
+      <div class="row" style="margin-top: 12px;">
+        <button class="btn" onclick="runCommand()">Run on GitHub Actions</button>
+        <button class="btn secondary" onclick="fetchLatest()">Refresh Latest Output</button>
+      </div>
+
+      <label>Output Console</label>
+      <pre id="output">Ready. Click "Run on GitHub Actions" to test the view (uses live Netlify Function when deployed, or instant local preview here).</pre>
+      <p class="muted" id="meta" style="margin-top: 8px;"></p>
+    </section>
+
+    <!-- Tab 2: WhatsApp QR Link -->
+    <section id="tab-whatsapp" class="card hidden">
+      <label for="botUrl">Optional Baileys Bot Server URL (Render / Railway / Local)</label>
+      <div class="row">
+        <input type="text" id="botUrl" placeholder="https://your-bot.onrender.com" style="flex: 1;" />
+        <button class="btn" onclick="checkBotStatus()">Check Status</button>
+      </div>
+      <div class="qr-wrap">
+        <div id="botStatusText" class="muted">Enter your running <code>bot.js</code> URL above to view live status and scan the WhatsApp QR code.</div>
+        <div id="qrBox"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Setup Guide -->
+    <section id="tab-setup" class="card hidden">
+      <h3 style="margin-top: 0;">Repo files included</h3>
+      <ul class="files">
+        <li>index.html</li>
+        <li>netlify.toml</li>
+        <li>netlify/functions/trigger.js</li>
+        <li>.github/workflows/run-code.yml</li>
+        <li>bot.js</li>
+        <li>package.json</li>
+        <li>output/latest.json</li>
+        <li>.gitignore</li>
+        <li>README.md</li>
+      </ul>
+      <p class="muted">
+        Push the unzipped folder to a GitHub repo, import it into Netlify, and add
+        <code>GITHUB_OWNER</code>, <code>GITHUB_REPO</code>, <code>GITHUB_BRANCH</code>, and
+        <code>GITHUB_TOKEN</code> in Netlify Environment Variables.
+      </p>
+      <p class="muted">
+        To link a no-API personal WhatsApp number, run <code>npm install &amp;&amp; npm start</code>
+        on Render, Railway, or locally with <code>ALLOWED_NUMBER</code> and your GitHub env vars,
+        then paste the server URL into the <strong>WhatsApp QR Link</strong> tab.
+      </p>
+    </section>
+  </div>
+
+  <script>
+    // Tab switching
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        ["runner", "whatsapp", "setup"].forEach((id) => {
+          document.getElementById("tab-" + id).classList.toggle("hidden", id !== target);
+        });
+      });
+    });
+
+    const langEl = document.getElementById("lang");
+    const codeEl = document.getElementById("code");
+    const waPreviewEl = document.getElementById("waPreview");
+    const outputEl = document.getElementById("output");
+    const metaEl = document.getElementById("meta");
+    const modeBadge = document.getElementById("modeBadge");
+
+    function updatePreviewCmd() {
+      waPreviewEl.value = `/run ${langEl.value}`;
+    }
+    langEl.addEventListener("change", updatePreviewCmd);
+
+    function loadPreset(name) {
+      if (name === "ping") {
+        langEl.value = "js";
+        codeEl.value = 'console.log("Pong! Bot view is working.");';
+      } else if (name === "py") {
+        langEl.value = "python";
+        codeEl.value = 'for i in range(1, 4):\n    print(f"Step {i}: OK")';
+      } else {
+        langEl.value = "js";
+        codeEl.value = 'const nums = [1, 2, 3, 4];\nconsole.log("Sum:", nums.reduce((a, b) => a + b, 0));';
+      }
+      updatePreviewCmd();
+    }
+
+    const isHttp = location.protocol === "http:" || location.protocol === "https:";
+    let liveBackend = false;
+
+    async function detectMode() {
+      if (!isHttp) return;
+      try {
+        const res = await fetch("/.netlify/functions/trigger");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.mode !== "unconfigured") {
+            liveBackend = true;
+            modeBadge.textContent = "Live Netlify + GitHub";
+            modeBadge.classList.remove("preview");
+            if (data.output) {
+              outputEl.textContent = data.output;
+              metaEl.textContent = `Last run: ${data.language || "?"} • ${data.updatedAt || ""}`;
+            }
+          }
+        }
+      } catch {
+        // Stay in Local Preview Mode
+      }
+    }
+
+    async function runCommand() {
+      const language = langEl.value;
+      const code = codeEl.value.trim();
+      if (!code) {
+        outputEl.textContent = "Please enter some code first.";
+        return;
+      }
+
+      if (liveBackend) {
+        outputEl.textContent = "Dispatching workflow to GitHub Actions...";
+        try {
+          const res = await fetch("/.netlify/functions/trigger", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ language, code }),
+          });
+          const data = await res.json();
+          outputEl.textContent = data.message || data.error || JSON.stringify(data, null, 2);
+        } catch (err) {
+          outputEl.textContent = "Request failed: " + err.message;
+        }
+        return;
+      }
+
+      // Local preview mode (works right after downloading index.html!)
+      if (language === "js") {
+        const logs = [];
+        try {
+          const fakeConsole = { log: (...args) => logs.push(args.map(String).join(" ")) };
+          const fn = new Function("console", code);
+          const result = fn(fakeConsole);
+          if (result !== undefined) logs.push(String(result));
+          outputEl.textContent = logs.join("\n") || "(no output)";
+          metaEl.textContent = "Preview mode: executed JS locally in your browser.";
+        } catch (err) {
+          outputEl.textContent = "JS Error: " + err.message;
+          metaEl.textContent = "Preview mode";
+        }
+      } else {
+        outputEl.textContent = `[Preview Mode — GitHub Actions not connected yet]\n\nWill dispatch:\n${code}\n\nDeploy to Netlify with GITHUB_TOKEN to run Python on GitHub Actions.`;
+        metaEl.textContent = "Preview mode";
+      }
+    }
+
+    async function fetchLatest() {
+      if (!liveBackend) {
+        outputEl.textContent = "Latest output is pulled from GitHub (output/latest.json) once deployed on Netlify.";
+        return;
+      }
+      try {
+        const res = await fetch("/.netlify/functions/trigger");
+        const data = await res.json();
+        outputEl.textContent = data.output || JSON.stringify(data, null, 2);
+        metaEl.textContent = `Last run: ${data.language || "?"} • ${data.updatedAt || ""}`;
+      } catch (err) {
+        outputEl.textContent = "Failed to load latest output: " + err.message;
+      }
+    }
+
+    async function checkBotStatus() {
+      const url = document.getElementById("botUrl").value.trim().replace(/\/$/, "");
+      const statusText = document.getElementById("botStatusText");
+      const qrBox = document.getElementById("qrBox");
+      if (!url) {
+        statusText.textContent = "Please enter your bot server URL first.";
+        return;
+      }
+      statusText.textContent = "Checking...";
+      try {
+        const res = await fetch(`${url}/status`);
+        const data = await res.json();
+        statusText.innerHTML = `Bot status: <strong>${data.status}</strong>`;
+        qrBox.innerHTML = data.qr
+          ? `<p class="muted" style="margin:0 0 8px;">Scan in WhatsApp → Linked Devices:</p><img src="${data.qr}" alt="WhatsApp QR Code" />`
+          : "";
+      } catch {
+        statusText.textContent = "Could not reach bot server (check URL or CORS).";
+        qrBox.innerHTML = "";
+      }
+    }
+
+    detectMode();
+  </script>
+</body>
+</html>
