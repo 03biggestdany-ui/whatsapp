@@ -1,1 +1,102 @@
-xx
+name: Run Code
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "Any shell command or script to run on Ubuntu"
+        required: true
+      language:
+        description: "Optional label (defaults to shell)"
+        required: false
+        default: "shell"
+      pip_packages:
+        description: "Optional extra Python packages (space-separated)"
+        required: false
+        default: ""
+      npm_packages:
+        description: "Optional extra Node packages (space-separated)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install common libraries
+        run: |
+          pip install --quiet --upgrade pip
+          pip install --quiet requests numpy pandas matplotlib beautifulsoup4 lxml pillow sympy scipy python-dotenv pyyaml
+          npm install -g --silent axios lodash cheerio dotenv tsx dayjs uuid
+
+      - name: Install any extra requested packages
+        env:
+          EXTRA_PIP: ${{ github.event.inputs.pip_packages }}
+          EXTRA_NPM: ${{ github.event.inputs.npm_packages }}
+        run: |
+          if [ -n "$EXTRA_PIP" ]; then
+            pip install --quiet $EXTRA_PIP
+          fi
+          if [ -n "$EXTRA_NPM" ]; then
+            npm install -g --silent $EXTRA_NPM
+          fi
+
+      - name: Execute script
+        env:
+          LANG_CHOICE: ${{ github.event.inputs.language }}
+          USER_CODE: ${{ github.event.inputs.code }}
+        run: |
+          mkdir -p output
+          printf '%s
+' "$USER_CODE" > /tmp/script.sh
+          chmod +x /tmp/script.sh
+          OUTPUT=$(timeout 60 bash /tmp/script.sh 2>&1 || true)
+
+          LANG_CHOICE="${LANG_CHOICE:-shell}" OUTPUT="$OUTPUT" node -e '
+            const fs = require("fs");
+            const payload = {
+              language: process.env.LANG_CHOICE || "shell",
+              status: "completed",
+              output: (process.env.OUTPUT || "(no output)").slice(0, 3500),
+              updatedAt: new Date().toISOString()
+            };
+            fs.writeFileSync("output/latest.json", JSON.stringify(payload, null, 2) + "\n");
+          '
+
+          echo "### Execution Output" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload output artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-output
+          path: output/latest.json
+
+      - name: Save latest output to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/latest.json
+          git diff --cached --quiet || git commit -m "chore: update latest execution output"
+          git push
