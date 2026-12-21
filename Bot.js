@@ -1,6 +1,6 @@
 // Optional always-on no-API WhatsApp listener (Baileys)
 // Run locally (`npm start`) or host on Render/Railway/Koyeb.
-// Commands: /code, /run, /latest, /save (regular media only), /ping, /help
+// Commands: /code, /run, /latest, /save, /ping, /help
 import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
@@ -65,32 +65,60 @@ function isViewOnce(msgObj) {
   return Boolean(inner?.viewOnce);
 }
 
+function unwrapViewOnce(msgObj) {
+  if (!msgObj) return null;
+
+  const wrapper =
+    msgObj.viewOnceMessage ||
+    msgObj.viewOnceMessageV2 ||
+    msgObj.viewOnceMessageV2Extension;
+
+  const unwrapped = wrapper?.message || msgObj;
+
+  if (unwrapped.imageMessage?.viewOnce) {
+    return { ...unwrapped, imageMessage: { ...unwrapped.imageMessage, viewOnce: false } };
+  }
+  if (unwrapped.videoMessage?.viewOnce) {
+    return { ...unwrapped, videoMessage: { ...unwrapped.videoMessage, viewOnce: false } };
+  }
+  if (unwrapped.audioMessage?.viewOnce) {
+    return { ...unwrapped, audioMessage: { ...unwrapped.audioMessage, viewOnce: false } };
+  }
+  if (unwrapped.documentMessage?.viewOnce) {
+    return { ...unwrapped, documentMessage: { ...unwrapped.documentMessage, viewOnce: false } };
+  }
+
+  return unwrapped;
+}
+
 function extractRegularMedia(msgObj) {
-  if (!msgObj || isViewOnce(msgObj)) return null;
-  if (msgObj.imageMessage) {
-    return { type: "image", ext: ".jpg", name: null, target: msgObj };
+  const cleanMsg = unwrapViewOnce(msgObj);
+  if (!cleanMsg) return null;
+
+  if (cleanMsg.imageMessage) {
+    return { type: "image", ext: ".jpg", name: null, target: cleanMsg };
   }
-  if (msgObj.videoMessage) {
-    return { type: "video", ext: ".mp4", name: null, target: msgObj };
+  if (cleanMsg.videoMessage) {
+    return { type: "video", ext: ".mp4", name: null, target: cleanMsg };
   }
-  if (msgObj.ptvMessage) {
-    return { type: "videonote", ext: ".mp4", name: null, target: msgObj };
+  if (cleanMsg.ptvMessage) {
+    return { type: "videonote", ext: ".mp4", name: null, target: cleanMsg };
   }
-  if (msgObj.audioMessage) {
-    return { type: "audio", ext: ".ogg", name: null, target: msgObj };
+  if (cleanMsg.audioMessage) {
+    return { type: "audio", ext: ".ogg", name: null, target: cleanMsg };
   }
-  if (msgObj.stickerMessage) {
-    return { type: "sticker", ext: ".webp", name: null, target: msgObj };
+  if (cleanMsg.stickerMessage) {
+    return { type: "sticker", ext: ".webp", name: null, target: cleanMsg };
   }
-  if (msgObj.documentMessage) {
+  if (cleanMsg.documentMessage) {
     return {
       type: "document",
       ext: "",
-      name: msgObj.documentMessage.fileName || "document",
-      target: msgObj,
+      name: cleanMsg.documentMessage.fileName || "document",
+      target: cleanMsg,
     };
   }
-  const docCap = msgObj.documentWithCaptionMessage?.message;
+  const docCap = cleanMsg.documentWithCaptionMessage?.message;
   if (docCap?.documentMessage) {
     return {
       type: "document",
@@ -103,21 +131,14 @@ function extractRegularMedia(msgObj) {
 }
 
 async function saveRegularMedia(m, sock, jid) {
-  // Check if /save was sent as a caption on a regular file, OR as a reply to one
+  // Check if /save was sent as a caption on a file, OR as a reply to one
   const quoted = m.message?.extendedTextMessage?.contextInfo?.quotedMessage;
   const targetMsg = quoted || m.message;
-
-  if (isViewOnce(targetMsg)) {
-    await sock.sendMessage(jid, {
-      text: "[bot] Skipped: View Once media is not supported.",
-    });
-    return;
-  }
 
   const info = extractRegularMedia(targetMsg);
   if (!info) {
     await sock.sendMessage(jid, {
-      text: `[bot] Reply to a regular photo, video, video note, audio, sticker, or document with ${PREFIX}save (or put ${PREFIX}save in its caption).`,
+      text: `[bot] Reply to a photo, video, video note, audio, sticker, or document with ${PREFIX}save (or put ${PREFIX}save in its caption).`,
     });
     return;
   }
@@ -211,7 +232,7 @@ async function startBot() {
             "[bot] Commands:",
             `${PREFIX}ping - Check bot status`,
             `${PREFIX}latest - Read latest GitHub Actions output`,
-            `${PREFIX}save - Save a regular replied-to file to ./saved/`,
+            `${PREFIX}save - Save a replied-to file to ./saved/`,
             `${PREFIX}code <script> - Execute any script on GitHub Actions (also works with ${PREFIX}run)`,
             `Example:\n${PREFIX}code echo "Hello Kofi"`,
           ].join("\n"),
